@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Version = Annotated[str, Field(pattern=r"^V[1-9][0-9]*$")]
 VersionSelector = Annotated[str, Field(pattern=r"^(latest|original|V[1-9][0-9]*)$")]
@@ -29,7 +29,7 @@ class TimeWindow(ContractModel):
 
 
 class VisitContext(ContractModel):
-    vessel_visit_id: str = Field(min_length=1)
+    vessel_visit_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class PlanningContext(VisitContext):
