@@ -1,30 +1,46 @@
-# Rules are evaluated in order. All patterns in a rule must match.
+
+# Rules are evaluated in order.
+# All patterns in a rule must match.
+
+# 1. Yard-related questions
 [[rules]]
 intent = "yard"
 capabilities = ["yard_status"]
-patterns = ['\byard\b', '\b(status|occupancy|rehandles|staged)\b']
+patterns = [
+    '\byard\b',
+    '\b(status|occupancy|rehandles|staged)\b'
+]
 
+# 2. Planning vs execution comparisons
 [[rules]]
 intent = "plan_vs_actual"
 capabilities = ["planning", "execution"]
-patterns = ['\b(why|compare|comparison|versus|vs|deviation|below|above)\b', '\b(plan|planned|planning|actual|execution|productivity)\b']
+patterns = [
+    '\b(why|compare|comparison|versus|vs|deviation|difference|below|above)\b',
+    '\b(plan|planned|planning|actual|execution|productivity|moves|hours)\b'
+]
 
+# 3. Planning and execution explicitly mentioned together
 [[rules]]
 intent = "plan_vs_actual"
 capabilities = ["planning", "execution"]
-patterns = ['\b(plan|planned|planning)\b', '\b(actual|execution|executed)\b']
+patterns = [
+    '\b(plan|planned|planning)\b',
+    '\b(actual|execution|executed)\b'
+]
 
+# 4. Planning questions
 [[rules]]
 intent = "planning"
 capabilities = ["planning"]
-patterns = ['\b(plan|planned|planning)\b']
+patterns = [
+    '\b(plan|planned|planning|scheduled|forecast)\b'
+]
 
+# 5. Execution questions
 [[rules]]
 intent = "execution"
 capabilities = ["execution"]
-patterns = ['\b(actual|execution|executed|delays?|events?|breakdowns?|waiting)\b']
-
-[[rules]]
-intent = "plan_vs_actual"
-capabilities = ["planning", "execution"]
-patterns = ['\bproductivity\b']
+patterns = [
+    '\b(actual|execution|executed|delays?|events?|breakdowns?|waiting)\b'
+]
