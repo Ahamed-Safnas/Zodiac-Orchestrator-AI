@@ -64,21 +64,14 @@ class AgentResponse(ContractModel, Generic[DataT]):
         return self
 
 
-class PlannedStartAssertion(ContractModel):
-    planned_start: datetime
-    evidence: EvidenceRef
-
-
 class PlanSummary(ContractModel):
     vessel_visit_id: str
     plan_version: Version
-    created_at: datetime | None = None
     planned_window: TimeWindow
     planned_moves: int | None = None
     planned_hours: float | None = None
     planned_productivity_mph: float | None = None
     quay_cranes: int | None = None
-    planned_start_assertions: list[PlannedStartAssertion] = Field(default_factory=list)
 
 
 class EquipmentEvent(ContractModel):
