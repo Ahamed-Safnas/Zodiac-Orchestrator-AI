@@ -1,0 +1,30 @@
+# Rules are evaluated in order. All patterns in a rule must match.
+[[rules]]
+intent = "yard"
+capabilities = ["yard_status"]
+patterns = ['\byard\b', '\b(status|occupancy|rehandles|staged)\b']
+
+[[rules]]
+intent = "plan_vs_actual"
+capabilities = ["planning", "execution"]
+patterns = ['\b(why|compare|comparison|versus|vs|deviation|below|above)\b', '\b(plan|planned|planning|actual|execution|productivity)\b']
+
+[[rules]]
+intent = "plan_vs_actual"
+capabilities = ["planning", "execution"]
+patterns = ['\b(plan|planned|planning)\b', '\b(actual|execution|executed)\b']
+
+[[rules]]
+intent = "planning"
+capabilities = ["planning"]
+patterns = ['\b(plan|planned|planning)\b']
+
+[[rules]]
+intent = "execution"
+capabilities = ["execution"]
+patterns = ['\b(actual|execution|executed|delays?|events?|breakdowns?|waiting)\b']
+
+[[rules]]
+intent = "plan_vs_actual"
+capabilities = ["planning", "execution"]
+patterns = ['\bproductivity\b']
