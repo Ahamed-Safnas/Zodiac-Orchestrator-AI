@@ -1,0 +1,17 @@
+[[agents]]
+id = "vessel_planner"
+version = "0.1-mock"
+endpoint = "http://localhost:8001/agent/execute"
+timeout_seconds = 3.0
+max_retries = 1
+[agents.capabilities]
+planning = "get_plan_summary"
+
+[[agents]]
+id = "dispatcher"
+version = "0.1-mock"
+endpoint = "http://localhost:8002/agent/execute"
+timeout_seconds = 5.0
+max_retries = 1
+[agents.capabilities]
+execution = "get_execution_summary"
