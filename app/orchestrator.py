@@ -8,8 +8,10 @@ from uuid import uuid4
 from pydantic import Field
 
 from app.agent_client import AgentCallResult, AgentClient
+from app.consolidator import ConsolidationResult, consolidate
+from app.event_relevance import EvidenceConfig
 from app.intent import IntentHandler
-from app.models.contracts import AskRequest, ContractModel, OrchestrationStatus
+from app.models.contracts import AskRequest
 from app.plan_versions import select_planner_version
 from app.registry import AgentRegistry
 from app.visit_resolver import VisitCandidate, VisitResolver
@@ -17,19 +19,13 @@ from app.visit_resolver import VisitCandidate, VisitResolver
 logger = logging.getLogger(__name__)
 
 
-class OrchestrationResponse(ContractModel):
+class OrchestrationResponse(ConsolidationResult):
     request_id: str
-    status: OrchestrationStatus
     intent: str
     vessel_visit_id: str | None = None
     candidates: list[VisitCandidate] = Field(default_factory=list)
     agents_called: list[str] = Field(default_factory=list)
     agent_results: list[AgentCallResult] = Field(default_factory=list)
-    summary: str
-    missing_evidence: list[str] = Field(default_factory=list)
-    conflicts: list[str] = Field(default_factory=list)
-    issues: list[str] = Field(default_factory=list)
-    review_required: bool = False
 
 
 def requested_plan_version(request: AskRequest) -> str:
@@ -47,11 +43,13 @@ def requested_plan_version(request: AskRequest) -> str:
 class Orchestrator:
     def __init__(
         self, intents: IntentHandler, resolver: VisitResolver, registry: AgentRegistry, client: AgentClient,
+        evidence: EvidenceConfig | None = None,
     ):
         self.intents = intents
         self.resolver = resolver
         self.registry = registry
         self.client = client
+        self.evidence = evidence or EvidenceConfig()
 
     async def ask(self, request: AskRequest) -> OrchestrationResponse:
         request_id = f"REQ-{uuid4().hex}"
@@ -89,62 +87,29 @@ class Orchestrator:
             )
 
         combined = "planning" in intent.capabilities and "execution" in intent.capabilities
+        plan_selector = select_planner_version(
+            "plan_vs_actual" if combined else "planning", requested_plan_version(request),
+        )
         calls = []
         for capability, agent, action in routes:
             context = {"vessel_visit_id": visit_id}
             if capability == "planning":
-                context["plan_version"] = select_planner_version(
-                    "plan_vs_actual" if combined else "planning", requested_plan_version(request),
-                )
+                context["plan_version"] = plan_selector
             calls.append(self.client.call(agent, action, request_id, context))
         results = await asyncio.gather(*calls, return_exceptions=True)
-        response = OrchestrationResponse(
-            request_id=request_id, status="completed", intent=intent.intent, vessel_visit_id=visit_id,
-            agents_called=[agent.id for _, agent, _ in routes], summary="Agent results are available.",
-        )
-        usable = 0
-        failures = 0
-        for (capability, agent, _), result in zip(routes, results):
+        agent_results = []
+        for (_, agent, action), result in zip(routes, results):
             if isinstance(result, Exception):
-                response.issues.append(f"{agent.id}: {result}")
-                failures += 1
-                continue
+                result = AgentCallResult(agent_id=agent.id, action=action, error=str(result))
             if isinstance(result, BaseException):
                 raise result
-            response.agent_results.append(result)
-            if result.error:
-                response.issues.append(f"{agent.id}: {result.error}")
-                failures += 1
-                continue
-            reply = result.response
-            if reply is None:
-                failures += 1
-                response.issues.append(f"{agent.id}: No response")
-                continue
-            if reply.data is not None and getattr(reply.data, "vessel_visit_id", None) != visit_id:
-                response.conflicts.append(f"{agent.id}: Returned a different vessel visit ID.")
-                continue
-            if reply.status == "not_found":
-                response.missing_evidence.append(capability)
-                response.issues.extend(f"{agent.id}: {error}" for error in reply.errors)
-            elif reply.status in ("success", "partial") and reply.data is not None:
-                usable += 1
-                if reply.status == "partial":
-                    failures += 1
-                    response.issues.append(f"{agent.id}: Partial response")
-                response.issues.extend(f"{agent.id}: {error}" for error in reply.errors)
-            else:
-                failures += 1
-                response.issues.extend(f"{agent.id}: {error}" for error in reply.errors or ["Agent returned an error"])
-
-        if response.conflicts:
-            response.status = "conflict"
-            response.review_required = True
-            response.summary = "Agent responses contain conflicting vessel identity information."
-        elif response.missing_evidence or not usable:
-            response.status = "insufficient_evidence"
-            response.summary = "Required agent evidence is unavailable."
-        elif failures:
-            response.status = "partial"
-            response.summary = "Some agent results are available with issues."
-        return response
+            agent_results.append(result)
+        consolidated = consolidate(
+            visit_id=visit_id, capabilities=intent.capabilities,
+            calls=[(route[0], result) for route, result in zip(routes, agent_results)],
+            question=request.question, plan_selector=plan_selector, lookback_hours=self.evidence.lookback_hours,
+        )
+        return OrchestrationResponse(
+            **consolidated.model_dump(), request_id=request_id, intent=intent.intent, vessel_visit_id=visit_id,
+            agents_called=[agent.id for _, agent, _ in routes], agent_results=agent_results,
+        )
