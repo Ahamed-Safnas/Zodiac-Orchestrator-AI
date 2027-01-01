@@ -1,0 +1,94 @@
+[
+  {
+    "scenario": "planning",
+    "status": "completed",
+    "agents_called": [
+      "vessel_planner"
+    ],
+    "attempt_counts": {
+      "vessel_planner": 1
+    },
+    "passed": true
+  },
+  {
+    "scenario": "execution",
+    "status": "completed",
+    "agents_called": [
+      "dispatcher"
+    ],
+    "attempt_counts": {
+      "dispatcher": 1
+    },
+    "passed": true
+  },
+  {
+    "scenario": "combined",
+    "status": "completed",
+    "agents_called": [
+      "vessel_planner",
+      "dispatcher"
+    ],
+    "attempt_counts": {
+      "vessel_planner": 1,
+      "dispatcher": 1
+    },
+    "passed": true
+  },
+  {
+    "scenario": "missing_plan",
+    "status": "insufficient_evidence",
+    "agents_called": [
+      "vessel_planner",
+      "dispatcher"
+    ],
+    "attempt_counts": {
+      "vessel_planner": 1,
+      "dispatcher": 1
+    },
+    "passed": true
+  },
+  {
+    "scenario": "conflict",
+    "status": "conflict",
+    "agents_called": [
+      "vessel_planner",
+      "dispatcher"
+    ],
+    "attempt_counts": {
+      "vessel_planner": 1,
+      "dispatcher": 1
+    },
+    "passed": true
+  },
+  {
+    "scenario": "timeout",
+    "status": "partial",
+    "agents_called": [
+      "vessel_planner",
+      "dispatcher"
+    ],
+    "attempt_counts": {
+      "vessel_planner": 1,
+      "dispatcher": 2
+    },
+    "passed": true
+  },
+  {
+    "scenario": "unknown",
+    "status": "clarification_needed",
+    "agents_called": [],
+    "attempt_counts": {},
+    "passed": true
+  },
+  {
+    "scenario": "yard_extension",
+    "status": "completed",
+    "agents_called": [
+      "yard"
+    ],
+    "attempt_counts": {
+      "yard": 1
+    },
+    "passed": true
+  }
+]

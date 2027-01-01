@@ -10,7 +10,7 @@ from app.event_relevance import PreVisitContext, classify_events
 from app.evidence_gate import determine_status
 from app.models.contracts import (
     ContractModel, EquipmentEvent, EvidenceRef, ExecutionSummary, OrchestrationStatus,
-    PlanSummary, ReviewRecommendation, TimeWindow,
+    PlanSummary, ReviewRecommendation, TimeWindow, YardSummary,
 )
 
 
@@ -121,6 +121,8 @@ def consolidate(
     result = ConsolidationResult()
     plans: list[PlanSummary] = []
     executions: list[ExecutionSummary] = []
+    yards: list[YardSummary] = []
+    yard_evidence: list[EvidenceRef] = []
     plan_evidence: list[EvidenceRef] = []
     execution_evidence: list[EvidenceRef] = []
     failures = 0
@@ -157,6 +159,9 @@ def consolidate(
         elif isinstance(data, ExecutionSummary):
             executions.append(data)
             execution_evidence.extend(reply.evidence)
+        elif isinstance(data, YardSummary):
+            yards.append(data)
+            yard_evidence.extend(reply.evidence)
 
     plan_conflicts = _plan_conflicts(plans, plan_selector)
     result.conflicts.extend(plan_conflicts)
@@ -240,6 +245,37 @@ def consolidate(
         finding = result.findings[0]
         suffix = f" ({finding.difference_pct:g}%)" if finding.difference_pct is not None else ""
         result.summary = f"Actual productivity was {finding.actual:g} mph against {finding.planned:g} mph planned{suffix}."
+    elif plan and not combined:
+        parts = [f"Plan {plan.plan_version}"]
+        if plan.planned_moves is not None:
+            parts.append(f"{plan.planned_moves} moves")
+        if plan.planned_hours is not None:
+            parts.append(f"{plan.planned_hours:g} hours")
+        if plan.planned_productivity_mph is not None:
+            parts.append(f"{plan.planned_productivity_mph:g} mph planned productivity")
+        result.summary = ", ".join(parts) + "."
+    elif execution and not combined:
+        parts = []
+        if execution.actual_moves is not None:
+            parts.append(f"{execution.actual_moves} actual moves")
+        if execution.actual_hours is not None:
+            parts.append(f"{execution.actual_hours:g} actual hours")
+        if execution.actual_productivity_mph is not None:
+            parts.append(f"{execution.actual_productivity_mph:g} mph actual productivity")
+        result.summary = ", ".join(parts) + "." if parts else "Execution data is available."
+    elif yards:
+        yard = yards[0]
+        parts = []
+        if yard.yard_block is not None:
+            parts.append(f"Yard block {yard.yard_block}")
+        if yard.containers_staged is not None:
+            parts.append(f"{yard.containers_staged} containers staged")
+        if yard.rehandles is not None:
+            parts.append(f"{yard.rehandles} rehandles")
+        if yard.yard_occupancy_pct is not None:
+            parts.append(f"{yard.yard_occupancy_pct:g}% occupancy")
+        refs = ", ".join(ref.ref for ref in yard_evidence)
+        result.summary = (", ".join(parts) or "Yard data is available") + (f" (evidence: {refs})" if refs else "") + "."
     elif result.status == "partial":
         result.summary = "Some results are available with missing information or issues."
     return result

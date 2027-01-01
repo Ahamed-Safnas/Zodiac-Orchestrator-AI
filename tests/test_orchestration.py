@@ -80,6 +80,9 @@ def test_planning_execution_and_combined_routing(database):
     assert responses[0]["confidence_note"] is None
     assert responses[0]["recommendation"] is None
     assert responses[0]["possible_causes"] == []
+    assert "Plan V1" in responses[0]["summary"]
+    assert "1200 moves" in responses[0]["summary"]
+    assert "1200 actual moves" in responses[1]["summary"]
     assert snapshot(database, responses[2]["request_id"])["agent_results"][0]["response"]["evidence"][0]["ref"] == "PLAN-A-V1"
 
 
@@ -178,6 +181,8 @@ yard_status = "get_yard_status"
     ], registry_path=config))
     assert responses[0]["status"] == "completed"
     assert responses[0]["agents_called"] == ["yard"]
+    assert "BLOCK-1" in responses[0]["summary"]
+    assert "YARD-A-001" in responses[0]["summary"]
     assert calls[0]["action"] == "get_yard_status"
 
 
