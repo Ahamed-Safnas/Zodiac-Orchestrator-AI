@@ -1,0 +1,53 @@
+x-runtime: &runtime
+  image: zodiac-orchestrator:local
+  build:
+    context: .
+    target: runtime
+  environment:
+    SYNTHETIC_DB: /app/data/synthetic.db
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    interval: 5s
+    timeout: 4s
+    retries: 12
+    start_period: 5s
+
+services:
+  vessel-planner:
+    <<: *runtime
+    environment:
+      AGENT_KIND: planner
+      SYNTHETIC_DB: /app/data/synthetic.db
+    command: ["uvicorn", "agents.service:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  dispatcher:
+    <<: *runtime
+    environment:
+      AGENT_KIND: dispatcher
+      SYNTHETIC_DB: /app/data/synthetic.db
+    command: ["uvicorn", "agents.service:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  orchestrator:
+    <<: *runtime
+    environment:
+      SYNTHETIC_DB: /app/data/synthetic.db
+      AUDIT_DB: /app/audit/audit.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - audit_data:/app/audit
+    depends_on:
+      vessel-planner:
+        condition: service_healthy
+      dispatcher:
+        condition: service_healthy
+
+  tests:
+    image: zodiac-orchestrator:test
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+
+volumes:
+  audit_data:

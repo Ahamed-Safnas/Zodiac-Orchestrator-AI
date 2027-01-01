@@ -1,0 +1,43 @@
+@baseUrl = http://localhost:8000
+
+### Health
+GET {{baseUrl}}/health
+
+### Planning only
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"What was planned for VESSEL-A?"}
+
+### Execution only
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"What delays happened on VESSEL-A?"}
+
+### Combined analysis
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"Why was VESSEL-A productivity below plan?","vessel_visit_id":"VV-A-001"}
+
+### Missing plan
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"Why was VESSEL-B productivity below plan?"}
+
+### Historical plan
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"What was planned for VESSEL-C?","plan_version":"V1"}
+
+### Clarification
+POST {{baseUrl}}/orchestrator/ask
+Content-Type: application/json
+
+{"question":"What was planned for VESSEL-A?","vessel_visit_id":"UNKNOWN"}
+
+### Audit lookup — replace the request ID with one returned by the API
+GET {{baseUrl}}/audit/REQ-replace-with-request-id

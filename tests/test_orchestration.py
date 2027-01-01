@@ -14,6 +14,14 @@ from data.prepare_data import prepare_data
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def snapshot(database, request_id):
+    with closing(sqlite3.connect(database.parent / "audit.db")) as connection:
+        row = connection.execute(
+            "SELECT response_json FROM audit_response_snapshot WHERE request_id=?", (request_id,),
+        ).fetchone()
+    return json.loads(row[0])
+
+
 @pytest.fixture
 def database(tmp_path):
     db = tmp_path / "synthetic.db"
@@ -68,8 +76,11 @@ def test_planning_execution_and_combined_routing(database):
         ["vessel_planner"], ["dispatcher"], ["vessel_planner", "dispatcher"],
     ]
     assert len(calls) == 4
-    assert all(r["vessel_visit_id"] == "VV-A-001" for r in responses)
-    assert responses[2]["agent_results"][0]["response"]["evidence"][0]["ref"] == "PLAN-A-V1"
+    assert all(c["context"]["vessel_visit_id"] == "VV-A-001" for c in calls)
+    assert responses[0]["confidence_note"] is None
+    assert responses[0]["recommendation"] is None
+    assert responses[0]["possible_causes"] == []
+    assert snapshot(database, responses[2]["request_id"])["agent_results"][0]["response"]["evidence"][0]["ref"] == "PLAN-A-V1"
 
 
 def test_combined_calls_are_parallel_and_always_latest(database):
@@ -80,7 +91,7 @@ def test_combined_calls_are_parallel_and_always_latest(database):
     assert responses[0]["status"] == "completed"
     planner = next(c for c in calls if c["agent_id"] == "vessel_planner")
     assert planner["context"]["plan_version"] == "latest"
-    assert responses[0]["agent_results"][0]["response"]["data"]["plan_version"] == "V2"
+    assert snapshot(database, responses[0]["request_id"])["agent_results"][0]["response"]["data"]["plan_version"] == "V2"
 
 
 def test_historical_planning_and_missing_version(database):
@@ -91,10 +102,10 @@ def test_historical_planning_and_missing_version(database):
         {"question": "What was originally planned for VESSEL-C?"},
     ]))
     assert [c["context"]["plan_version"] for c in calls] == ["original", "V2", "V9", "original"]
-    assert responses[0]["agent_results"][0]["response"]["data"]["plan_version"] == "V1"
-    assert responses[1]["agent_results"][0]["response"]["data"]["plan_version"] == "V2"
+    assert snapshot(database, responses[0]["request_id"])["agent_results"][0]["response"]["data"]["plan_version"] == "V1"
+    assert snapshot(database, responses[1]["request_id"])["agent_results"][0]["response"]["data"]["plan_version"] == "V2"
     assert responses[2]["status"] == "insufficient_evidence"
-    assert responses[3]["agent_results"][0]["response"]["data"]["plan_version"] == "V1"
+    assert snapshot(database, responses[3]["request_id"])["agent_results"][0]["response"]["data"]["plan_version"] == "V1"
 
 
 def test_clarification_prevents_calls(database):
@@ -116,7 +127,10 @@ def test_ambiguous_names_and_explicit_id_priority(database):
         {"question": "What was planned for VESSEL-A?", "vessel_visit_id": "VV-A-001"},
     ]))
     assert responses[0]["status"] == "clarification_needed"
-    assert [v["vessel_visit_id"] for v in responses[0]["candidates"]] == ["VV-A-001", "VV-B-002"]
+    assert [v["vessel_visit_id"] for v in snapshot(database, responses[0]["request_id"])["candidates"]] == [
+        "VV-A-001", "VV-B-002",
+    ]
+    assert "candidates" not in responses[0]
     assert responses[1]["status"] == "completed"
     assert len(calls) == 1
 
@@ -132,8 +146,8 @@ def test_explicit_unknown_id_does_not_fall_back(database):
     assert responses[0]["summary"] == "Unknown vessel_visit_id: VV-UNKNOWN"
     assert responses[1]["status"] == "clarification_needed"
     assert responses[1]["summary"] == "Unknown vessel_visit_id: "
-    assert responses[2]["vessel_visit_id"] == "VV-A-001"
     assert len(calls) == 1
+    assert calls[0]["context"]["vessel_visit_id"] == "VV-A-001"
 
 
 def test_missing_plan_preserves_execution(database):
@@ -143,7 +157,8 @@ def test_missing_plan_preserves_execution(database):
     result = responses[0]
     assert result["status"] == "insufficient_evidence"
     assert result["missing_evidence"] == ["planning"]
-    assert result["agent_results"][1]["response"]["data"]["actual_productivity_mph"] == 23.9
+    assert result["time_windows"]["actual"]["start"] == "2030-01-08T06:00:00"
+    assert snapshot(database, result["request_id"])["agent_results"][1]["response"]["data"]["actual_productivity_mph"] == 23.9
 
 
 def test_yard_registered_through_configuration(database, tmp_path):
@@ -181,12 +196,23 @@ def test_combined_response_has_calculations_and_supported_causes(database):
     assert result["findings"][0]["difference_pct"] == -20
     assert result["time_windows"]["start_delay_hours"] == 0
     assert result["time_windows"]["end_delay_hours"] == 10
-    assert result["plan_version_check"]["status"] == "matches"
-    assert {ref for cause in result["possible_causes"] for ref in cause["evidence_refs"]} == {
+    assert set(result["findings"][0]) == {"metric", "planned", "actual", "difference_pct"}
+    assert {f["evidence"] for f in result["findings"] if "observation" in f} == {
         "EVT-A-0457", "EVT-A-0458",
     }
-    assert all("may have contributed" in cause["description"] for cause in result["possible_causes"])
-    assert all(rec["review_required"] for rec in result["recommendations"])
+    assert all(f["source_agent"] == "dispatcher" for f in result["findings"] if "observation" in f)
+    assert all("may have contributed" in cause for cause in result["possible_causes"])
+    assert result["confidence_note"] == "Cause is supported by synthetic event data; not validated."
+    assert isinstance(result["recommendation"], str) and result["review_required"]
+    internal = snapshot(database, result["request_id"])
+    assert internal["plan_version_check"]["status"] == "matches"
+    assert all(rec["review_required"] for rec in internal["recommendations"])
+    assert result["recommendation"] == internal["recommendations"][0]["text"]
+    assert set(result) == {
+        "request_id", "status", "intent", "agents_called", "summary", "time_windows", "findings",
+        "possible_causes", "confidence_note", "recommendation", "missing_evidence", "conflicts",
+        "review_required", "audit_ref",
+    }
 
 
 def test_vessel_k_lookback_is_configurable(database, tmp_path):
@@ -195,8 +221,10 @@ def test_vessel_k_lookback_is_configurable(database, tmp_path):
     question = [{"question": "Why was VESSEL-K productivity below plan?"}]
     default, _ = asyncio.run(ask(database, question))
     extended, _ = asyncio.run(ask(database, question, evidence_path=config))
-    assert default[0]["pre_visit_context"] == []
+    assert snapshot(database, default[0]["request_id"])["pre_visit_context"] == []
     result = extended[0]
-    assert [c["event"]["event_ref"] for c in result["pre_visit_context"]] == ["EVT-K-0900"]
-    assert "unconfirmed" in result["pre_visit_context"][0]["note"]
-    assert [c["evidence_refs"] for c in result["possible_causes"]] == [["EVT-K-0901"]]
+    context = snapshot(database, result["request_id"])["pre_visit_context"]
+    assert [c["event"]["event_ref"] for c in context] == ["EVT-K-0900"]
+    assert "unconfirmed" in context[0]["note"]
+    assert [f["evidence"] for f in result["findings"] if "observation" in f] == ["EVT-K-0901"]
+    assert len(result["possible_causes"]) == 1

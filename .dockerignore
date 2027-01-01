@@ -1,0 +1,12 @@
+.git
+.venv
+.uv-cache
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.egg-info
+data/*.db*
+!data/orchestrator_test.db
+data/audit*
+config/*.local.toml
+config/*-old.toml

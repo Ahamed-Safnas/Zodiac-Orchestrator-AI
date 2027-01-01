@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import Field
 
 from app.agent_client import AgentCallResult, AgentClient
+from app.audit import AuditLogger
 from app.consolidator import ConsolidationResult, consolidate
 from app.event_relevance import EvidenceConfig
 from app.intent import IntentHandler
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 class OrchestrationResponse(ConsolidationResult):
     request_id: str
+    audit_ref: str | None = None
     intent: str
     vessel_visit_id: str | None = None
     candidates: list[VisitCandidate] = Field(default_factory=list)
@@ -44,24 +46,54 @@ class Orchestrator:
     def __init__(
         self, intents: IntentHandler, resolver: VisitResolver, registry: AgentRegistry, client: AgentClient,
         evidence: EvidenceConfig | None = None,
+        *, audit: AuditLogger,
     ):
         self.intents = intents
         self.resolver = resolver
         self.registry = registry
         self.client = client
         self.evidence = evidence or EvidenceConfig()
+        self.audit = audit
 
     async def ask(self, request: AskRequest) -> OrchestrationResponse:
         request_id = f"REQ-{uuid4().hex}"
         try:
-            return await self._ask(request_id, request)
+            audit_ref = await asyncio.to_thread(self.audit.begin, request_id, request)
+        except Exception:
+            logger.exception("Could not start audit for %s", request_id)
+            return OrchestrationResponse(
+                request_id=request_id, status="failed", intent="unknown",
+                summary="The request could not be recorded in the audit store.",
+                issues=["Audit storage is unavailable."],
+            )
+        try:
+            response = await self._ask(request_id, request)
+        except asyncio.CancelledError:
+            cancelled = OrchestrationResponse(
+                request_id=request_id, audit_ref=audit_ref, status="failed", intent="unknown",
+                summary="Request cancelled.", issues=["Orchestration was cancelled."],
+            )
+            try:
+                await asyncio.shield(asyncio.to_thread(self.audit.finish, cancelled))
+            except Exception:
+                logger.exception("Could not finish cancelled audit for %s", request_id)
+            raise
         except Exception:
             logger.exception("Orchestration failed for %s", request_id)
-            return OrchestrationResponse(
+            response = OrchestrationResponse(
                 request_id=request_id, status="failed", intent="unknown",
                 summary="An orchestration error prevented a usable response.",
                 issues=["Orchestration failed; consult service logs using the request ID."],
             )
+        response.audit_ref = audit_ref
+        try:
+            await asyncio.to_thread(self.audit.finish, response)
+        except Exception:
+            logger.exception("Could not finish audit for %s", request_id)
+            response.issues.append("The audit record could not be finalized.")
+            if response.status == "completed":
+                response.status = "partial"
+        return response
 
     async def _ask(self, request_id: str, request: AskRequest) -> OrchestrationResponse:
         intent = self.intents.classify(request.question)
