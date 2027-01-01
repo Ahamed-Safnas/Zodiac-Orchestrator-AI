@@ -43,10 +43,10 @@ class LocalAgents(httpx.AsyncBaseTransport):
         return await transport.handle_async_request(request)
 
 
-async def ask(database, payloads, *, parallel=False, registry_path=None):
+async def ask(database, payloads, *, parallel=False, registry_path=None, evidence_path=None):
     transport = LocalAgents(database, require_parallel=parallel)
     app = create_app(database, registry_path or ROOT / "config" / "agents.toml",
-                     ROOT / "config" / "intents.toml", transport)
+                     ROOT / "config" / "intents.toml", transport, evidence_path)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as http:
             responses = []
@@ -172,3 +172,31 @@ def test_missing_database_returns_failed_without_calls(database):
     ]))
     assert responses[0]["status"] == "failed"
     assert calls == []
+
+
+def test_combined_response_has_calculations_and_supported_causes(database):
+    responses, _ = asyncio.run(ask(database, [{"question": "Why was VESSEL-A productivity below plan?"}]))
+    result = responses[0]
+    assert result["status"] == "completed"
+    assert result["findings"][0]["difference_pct"] == -20
+    assert result["time_windows"]["start_delay_hours"] == 0
+    assert result["time_windows"]["end_delay_hours"] == 10
+    assert result["plan_version_check"]["status"] == "matches"
+    assert {ref for cause in result["possible_causes"] for ref in cause["evidence_refs"]} == {
+        "EVT-A-0457", "EVT-A-0458",
+    }
+    assert all("may have contributed" in cause["description"] for cause in result["possible_causes"])
+    assert all(rec["review_required"] for rec in result["recommendations"])
+
+
+def test_vessel_k_lookback_is_configurable(database, tmp_path):
+    config = tmp_path / "evidence.toml"
+    config.write_text("lookback_hours = 36\n")
+    question = [{"question": "Why was VESSEL-K productivity below plan?"}]
+    default, _ = asyncio.run(ask(database, question))
+    extended, _ = asyncio.run(ask(database, question, evidence_path=config))
+    assert default[0]["pre_visit_context"] == []
+    result = extended[0]
+    assert [c["event"]["event_ref"] for c in result["pre_visit_context"]] == ["EVT-K-0900"]
+    assert "unconfirmed" in result["pre_visit_context"][0]["note"]
+    assert [c["evidence_refs"] for c in result["possible_causes"]] == [["EVT-K-0901"]]

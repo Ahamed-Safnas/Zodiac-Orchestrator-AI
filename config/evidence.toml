@@ -1,0 +1,2 @@
+# Events ending before arrival are context within this look-back period.
+lookback_hours = 12
