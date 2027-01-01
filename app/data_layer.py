@@ -28,6 +28,13 @@ class SyntheticData:
             )
             return [row["vessel_visit_id"] for row in rows]
 
+    def list_visits(self) -> list[tuple[str, str]]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                "SELECT vessel_visit_id, vessel_name FROM vessel_visit ORDER BY vessel_visit_id"
+            )
+            return [(row["vessel_visit_id"], row["vessel_name"]) for row in rows]
+
     def get_plan(self, visit_id: str, selector: str) -> tuple[PlanSummary, list[EvidenceRef]] | None:
         with closing(self._connect()) as connection:
             rows = connection.execute(
