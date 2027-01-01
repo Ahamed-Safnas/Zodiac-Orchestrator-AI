@@ -1,0 +1,23 @@
+services:
+  orchestrator:
+    environment:
+      AGENT_REGISTRY: /app/config/agents-with-yard.toml
+    depends_on:
+      yard:
+        condition: service_healthy
+
+  yard:
+    image: zodiac-orchestrator:local
+    build:
+      context: .
+      target: runtime
+    environment:
+      AGENT_KIND: yard
+      SYNTHETIC_DB: /app/data/synthetic.db
+    command: ["uvicorn", "agents.service:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
