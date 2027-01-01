@@ -68,4 +68,4 @@ The override registers the Yard endpoint through `config/agents-with-yard.toml`.
 
 Agent endpoints, timeouts and capabilities are configured in `config/agents.toml`. Intent rules are in `config/intents.toml`. The event look-back defaults to 12 hours in `config/evidence.toml`.
 
-See [HTTP examples](docs/requests.http) and the [Phase 4 evidence guide](docs/phase4.md) for behavior and limitations.
+See the [handover guide](docs/handover.md), [HTTP examples](docs/requests.http) and [validation results](docs/validation.md) for behavior and limitations.

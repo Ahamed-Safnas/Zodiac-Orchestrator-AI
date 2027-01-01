@@ -1,0 +1,34 @@
+{
+  "request_id": "REQ-3334a9ab07b7476cb102a3a5ddafcf50",
+  "status": "completed",
+  "intent": "plan_vs_actual",
+  "agents_called": ["vessel_planner", "dispatcher"],
+  "summary": "Actual productivity was 24 mph against 30 mph planned (-20%).",
+  "time_windows": {
+    "planned": {"start": "2030-01-05T06:00:00", "end": "2030-01-06T22:00:00"},
+    "actual": {"start": "2030-01-05T06:00:00", "end": "2030-01-07T08:00:00"},
+    "start_delay_hours": 0.0,
+    "end_delay_hours": 10.0,
+    "evidence": [
+      {"source": "SYNTHETIC_PLAN", "ref": "PLAN-A-V1"},
+      {"source": "SYNTHETIC_EXEC", "ref": "EXEC-A-001"},
+      {"source": "SYNTHETIC_EVENT", "ref": "EVT-A-0457"},
+      {"source": "SYNTHETIC_EVENT", "ref": "EVT-A-0458"}
+    ]
+  },
+  "findings": [
+    {"metric": "productivity_mph", "planned": 30.0, "actual": 24.0, "difference_pct": -20.0},
+    {"observation": "QC-02 breakdown for 2.5 hours", "source_agent": "dispatcher", "evidence": "EVT-A-0457"},
+    {"observation": "QC-01 waiting for internal transfer vehicles", "source_agent": "dispatcher", "evidence": "EVT-A-0458"}
+  ],
+  "possible_causes": [
+    "QC-02 breakdown for 2.5 hours may have contributed to reduced productivity.",
+    "QC-01 waiting for internal transfer vehicles may have contributed to reduced productivity."
+  ],
+  "confidence_note": "Cause is supported by synthetic event data; not validated.",
+  "recommendation": "Review the recorded breakdown event EVT-A-0457 for operational implications.",
+  "missing_evidence": [],
+  "conflicts": [],
+  "review_required": true,
+  "audit_ref": "AUD-84761c86f3ef4f1d9aadabac05bbcbbe"
+}
