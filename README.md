@@ -60,8 +60,8 @@ The override registers the Yard endpoint through `config/agents-with-yard.toml`.
 - `app/main.py` exposes the API and audit lookup.
 - `app/orchestrator.py` resolves visits and routes capabilities.
 - `app/agent_client.py` handles typed calls, timeouts and retries.
-- `app/consolidator.py` and `app/evidence_gate.py` produce findings and statuses.
-- `app/event_relevance.py` classifies actual-window and pre-visit events.
+- `app/feature/consolidator.py` and `app/feature/evidence_gate.py` produce findings and statuses.
+- `app/feature/event_relevance.py` classifies actual-window and pre-visit events.
 - `app/audit.py` persists request and attempt history.
 - `agents/` contains the mock services.
 - `data/prepare_data.py` builds the working synthetic database without changing the supplied file.

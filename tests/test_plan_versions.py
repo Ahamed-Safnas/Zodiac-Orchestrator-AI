@@ -15,7 +15,7 @@ from app.models.contracts import (
     AgentRequest, AgentResponse, ExecutionSummary, PlanSummary, PlanningContext,
     ReviewRecommendation,
 )
-from app.plan_versions import resolve_plan_version, select_planner_version
+from app.feature.plan_versions import resolve_plan_version, select_planner_version
 from data.prepare_data import prepare_data
 
 SOURCE = Path(__file__).resolve().parents[1] / "data" / "orchestrator_test.db"

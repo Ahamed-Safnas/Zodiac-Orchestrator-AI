@@ -6,8 +6,8 @@ from typing import Literal
 from pydantic import Field
 
 from app.agent_client import AgentCallResult
-from app.event_relevance import PreVisitContext, classify_events
-from app.evidence_gate import determine_status
+from app.feature.event_relevance import PreVisitContext, classify_events
+from app.feature.evidence_gate import determine_status
 from app.models.contracts import (
     ContractModel, EquipmentEvent, EvidenceRef, ExecutionSummary, OrchestrationStatus,
     PlanSummary, ReviewRecommendation, TimeWindow, YardSummary,

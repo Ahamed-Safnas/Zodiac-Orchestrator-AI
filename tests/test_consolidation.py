@@ -1,8 +1,8 @@
 from datetime import datetime
 
 from app.agent_client import AgentCallResult
-from app.consolidator import consolidate
-from app.event_relevance import classify_events
+from app.feature.consolidator import consolidate
+from app.feature.event_relevance import classify_events
 from app.models.contracts import (
     AgentResponse, EquipmentEvent, EvidenceRef, ExecutionSummary, PlanSummary, TimeWindow,
 )

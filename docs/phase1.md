@@ -8,7 +8,7 @@ Phase 1 supplies typed Pydantic envelopes and action data, read-only synthetic d
 
 `latest` selects the greatest numeric suffix, `original` selects `V1`, and a specific version selects that exact version. Missing versions return `not_found` with an explanation. Successful responses contain the resolved version. Version names use `V` followed by a positive integer without leading zeros. Invalid stored versions are rejected.
 
-The selector policy in `app.plan_versions` forces `latest` for combined analysis. Phase 3 will wire it into orchestration. Historical planning requests may select `original` or a specific version. Phase 4 will compare the Dispatcher’s optional `executed_plan_version` with the resolved latest version.
+The selector policy in `app.feature.plan_versions` forces `latest` for combined analysis. Phase 3 will wire it into orchestration. Historical planning requests may select `original` or a specific version. Phase 4 will compare the Dispatcher’s optional `executed_plan_version` with the resolved latest version.
 
 ## Synthetic working copy
 

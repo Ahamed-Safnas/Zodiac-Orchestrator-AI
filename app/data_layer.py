@@ -8,7 +8,7 @@ from app.models.contracts import (
     EquipmentEvent, EvidenceRef, ExecutionSummary, PlanSummary,
     TimeWindow, YardSummary,
 )
-from app.plan_versions import resolve_plan_version
+from app.feature.plan_versions import resolve_plan_version
 
 
 class SyntheticData:

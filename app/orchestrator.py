@@ -9,13 +9,13 @@ from pydantic import Field
 
 from app.agent_client import AgentCallResult, AgentClient
 from app.audit import AuditLogger
-from app.consolidator import ConsolidationResult, consolidate
-from app.event_relevance import EvidenceConfig
-from app.intent import IntentHandler
+from app.feature.consolidator import ConsolidationResult, consolidate
+from app.feature.event_relevance import EvidenceConfig
+from app.feature.intent import IntentHandler
 from app.models.contracts import AskRequest
-from app.plan_versions import select_planner_version
+from app.feature.plan_versions import select_planner_version
 from app.registry import AgentRegistry
-from app.visit_resolver import VisitCandidate, VisitResolver
+from app.feature.visit_resolver import VisitCandidate, VisitResolver
 
 logger = logging.getLogger(__name__)
 

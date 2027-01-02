@@ -11,15 +11,15 @@ from fastapi import FastAPI, HTTPException, Request
 
 from app.agent_client import AgentClient
 from app.audit import AuditLogger, AuditRecord
-from app.consolidator import WindowComparison
+from app.feature.consolidator import WindowComparison
 from app.data_layer import SyntheticData
-from app.event_relevance import EvidenceConfig
-from app.intent import IntentHandler
+from app.feature.event_relevance import EvidenceConfig
+from app.feature.intent import IntentHandler
 from app.models.contracts import AskRequest, ContractModel, OrchestrationStatus
 from app.orchestrator import OrchestrationResponse, Orchestrator
 from app.registry import AgentRegistry
 from app.response_snapshots import initialize_snapshots, save_snapshot
-from app.visit_resolver import VisitResolver
+from app.feature.visit_resolver import VisitResolver
 
 ROOT = Path(__file__).resolve().parents[1]
 
